@@ -1,0 +1,113 @@
+# spark_config.yaml
+# 7006SCN Machine Learning and Big Data — Spark Configuration
+# All settings documented with justification for marks criteria.
+
+spark:
+  app_name: "7006SCN_NYC_Taxi_ML"
+
+  # --- Resource Allocation ---
+  # Justification: 4 executors × 4 cores × 8 GB = 16 cores, 32 GB total
+  # Matches a typical 2-node cluster (2×8 core, 2×16 GB nodes).
+  # Leaving 20% memory overhead for Spark internals (off-heap, shuffle buffers).
+  executor:
+    instances: 4        # Number of executors (one per node in 4-node cluster)
+    cores: 4            # Cores per executor; total cores = instances × cores
+    memory: "8g"        # Heap memory per executor
+    memoryOverhead: "2g"  # Off-heap memory (shuffle, native libs)
+
+  driver:
+    memory: "4g"
+    maxResultSize: "2g"
+
+  # --- Serialisation ---
+  # Kryo is ~10× faster than Java default for numeric/array types
+  serializer: "org.apache.spark.serializer.KryoSerializer"
+  kryoserializer:
+    buffer_max: "512m"
+
+  # --- SQL / Adaptive Query Execution (Spark 3.x) ---
+  sql:
+    adaptive:
+      enabled: true                        # AQE: runtime query re-optimisation
+      coalescePartitions:
+        enabled: true                      # Merge small post-shuffle partitions
+        minPartitionNum: 10                # Never go below 10 partitions
+      skewJoin:
+        enabled: true                      # Split skewed partitions automatically
+        skewedPartitionFactor: 5           # Partition is skewed if 5× median size
+    shuffle:
+      partitions: 200                      # 2–3× total core count is a good default
+    parquet:
+      filterPushdown: true                 # Push predicates to Parquet reader
+      mergeSchema: false                   # Off for performance (schemas are fixed)
+    broadcastTimeout: 300                  # Seconds to wait for broadcast joins
+
+  # --- Checkpoint ---
+  # Required for iterative MLlib algorithms (GBT, MLP) to avoid stack overflow
+  checkpoint:
+    dir: "../data/checkpoints"
+
+  # --- Storage ---
+  default:
+    storage_level: "MEMORY_AND_DISK_SER"  # Serialised spill to disk if needed
+    compression_codec: "snappy"           # Fast compression for Parquet output
+
+  # --- Dynamic Allocation (optional; requires YARN or Kubernetes) ---
+  dynamicAllocation:
+    enabled: false                         # Set true on cloud clusters
+    initialExecutors: 2
+    minExecutors: 1
+    maxExecutors: 16
+
+# --- Dataset Configuration ---
+dataset:
+  source: "s3a://nyc-tlc/trip data/"
+  format: "parquet"
+  years: [2022, 2023]
+  partition_columns: ["pickup_year", "pickup_month"]
+  target_regression: "fare_amount"
+  target_classification: "high_value_trip"
+  high_value_threshold: 20.0     # Total amount >= $20 is "high value"
+
+# --- MLlib Training Configuration ---
+ml:
+  feature_cols:
+    - trip_distance
+    - passenger_count
+    - hour_of_day
+    - day_of_week
+    - is_weekend
+    - is_rush_hour
+    - trip_duration_min
+    - avg_speed_mph
+    - tip_pct
+    - is_airport_trip
+    - RatecodeID
+    - month
+
+  cross_validation:
+    num_folds: 3
+    parallelism: 4       # Concurrent fold evaluations; limited by executor count
+    seed: 42
+
+  random_forest:
+    num_trees: 100
+    max_depth: 10
+    feature_subset_strategy: "sqrt"
+
+  gbt:
+    max_iter: 100
+    step_size: 0.1
+    max_depth: 6
+    subsampling_rate: 0.8
+
+  logistic_regression:
+    max_iter: 100
+    reg_param: 0.01
+    elastic_net_param: 0.0
+
+  mlp:
+    layers: [12, 64, 32, 2]
+    block_size: 128
+    max_iter: 200
+    solver: "l-bfgs"

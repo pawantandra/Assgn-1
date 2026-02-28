@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Jupyter
+.ipynb_checkpoints/
+*_executed.ipynb
+
+# Data (large files — use DVC or S3 references instead)
+data/processed/
+data/raw/
+data/checkpoints/
+*.parquet
+*.csv
+!data/schemas/*.json
+!data/samples/*.png
+
+# Spark
+derby.log
+metastore_db/
+spark-warehouse/
+
+# Environments
+.env
+.venv
+env/
+venv/
+*.conda
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Tableau extracts (large binary)
+*.hyper
+*.tde
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
+logs/
